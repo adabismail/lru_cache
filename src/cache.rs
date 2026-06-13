@@ -64,4 +64,34 @@ impl LruCache {
         self.detach(id);
         self.attach_to_tail(id);
     }
+
+    pub fn get(&mut self, key: i32) -> Option<i32> {
+        let id = *self.map.get(&key)?;
+        self.move_to_tail(id);
+        Some(self.nodes[id].value)
+    }
+
+    pub fn put(&mut self, key: i32, value: i32) {
+        if let Some(&id) = self.map.get(&key) {
+            self.nodes[id].value = value;
+            self.move_to_tail(id);
+            return;
+        }
+
+        let id = if self.map.len() == self.capacity {
+            // full, so drop the least recently used entry and reuse its slot
+            let lru = self.nodes[HEAD].next;
+            self.detach(lru);
+            let evicted_key = self.nodes[lru].key;
+            self.map.remove(&evicted_key);
+            self.nodes[lru] = Node::new(key, value);
+            lru
+        } else {
+            self.nodes.push(Node::new(key, value));
+            self.nodes.len() - 1
+        };
+
+        self.attach_to_tail(id);
+        self.map.insert(key, id);
+    }
 }
