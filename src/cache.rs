@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 
 use crate::error::CapacityError;
 use crate::node::{NIL, Node, NodeId};
@@ -93,5 +94,36 @@ impl LruCache {
 
         self.attach_to_tail(id);
         self.map.insert(key, id);
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Node> + '_ {
+        let mut cur = self.nodes[HEAD].next;
+        std::iter::from_fn(move || {
+            if cur == TAIL {
+                return None;
+            }
+            let node = &self.nodes[cur];
+            cur = node.next;
+            Some(node)
+        })
+    }
+}
+
+impl fmt::Display for LruCache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LruCache([")?;
+        for (i, node) in self.iter().enumerate() {
+            if i > 0 {
+                f.write_str(" → ")?;
+            }
+            write!(f, "{}:{}", node.key, node.value)?;
+        }
+        write!(f, "], capacity={})", self.capacity)
+    }
+}
+
+impl fmt::Debug for LruCache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
     }
 }
