@@ -127,3 +127,70 @@ impl fmt::Debug for LruCache {
         fmt::Display::fmt(self, f)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn assert_links_consistent(cache: &LruCache) {
+        let forward: Vec<NodeId> = {
+            let mut ids = Vec::new();
+            let mut cur = cache.nodes[HEAD].next;
+            while cur != TAIL {
+                ids.push(cur);
+                cur = cache.nodes[cur].next;
+            }
+            ids
+        };
+        let mut backward: Vec<NodeId> = {
+            let mut ids = Vec::new();
+            let mut cur = cache.nodes[TAIL].prev;
+            while cur != HEAD {
+                ids.push(cur);
+                cur = cache.nodes[cur].prev;
+            }
+            ids
+        };
+        backward.reverse();
+
+        assert_eq!(forward, backward);
+        assert_eq!(forward.len(), cache.map.len());
+        for id in forward {
+            assert_eq!(cache.map[&cache.nodes[id].key], id);
+        }
+    }
+
+    #[test]
+    fn arena_never_grows_past_capacity_plus_sentinels() {
+        let mut cache = LruCache::new(3).unwrap();
+        for i in 0..100 {
+            cache.put(i, i);
+            assert!(cache.nodes.len() <= cache.capacity + 2);
+        }
+    }
+
+    #[test]
+    fn links_stay_consistent_under_mixed_operations() {
+        let mut cache = LruCache::new(4).unwrap();
+        for i in 0..50 {
+            cache.put(i % 7, i);
+            cache.get((i * 3) % 7);
+            assert_links_consistent(&cache);
+        }
+    }
+
+    #[test]
+    fn detached_node_has_nil_links() {
+        let mut cache = LruCache::new(2).unwrap();
+        cache.put(1, 1);
+        let id = cache.map[&1];
+        cache.detach(id);
+        assert_eq!(cache.nodes[id].prev, NIL);
+        assert_eq!(cache.nodes[id].next, NIL);
+    }
+
+    #[test]
+    fn node_debug_format() {
+        assert_eq!(format!("{:?}", Node::new(1, 10)), "Node(key=1, value=10)");
+    }
+}
